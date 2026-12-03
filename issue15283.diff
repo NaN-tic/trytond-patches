@@ -1,0 +1,40 @@
+diff --git a/tryton/trytond/trytond/protocols/wrappers.py b/tryton/trytond/trytond/protocols/wrappers.py
+--- a/tryton/trytond/trytond/protocols/wrappers.py
++++ b/tryton/trytond/trytond/protocols/wrappers.py
+@@ -311,22 +311,7 @@ def with_pool(func):
+             with Transaction().start(database_name, 0, readonly=True):
+                 pool.init()
+ 
+-        try:
+-            result = func(request, pool, *args, **kwargs)
+-        except (UserError, UserWarning) as e:
+-            if request.rpc_method:
+-                raise
+-            else:
+-                abort(HTTPStatus.BAD_REQUEST, e)
+-        except exceptions.HTTPException:
+-            raise
+-        except Exception as e:
+-            if request.rpc_method:
+-                raise
+-            else:
+-                logger.exception("Exception when processing %s", request)
+-                abort(HTTPStatus.INTERNAL_SERVER_ERROR, e)
+-        return result
++        return func(request, pool, *args, **kwargs)
+     return wrapper
+ 
+ 
+diff --git a/tryton/trytond/trytond/wsgi.py b/tryton/trytond/trytond/wsgi.py
+--- a/tryton/trytond/trytond/wsgi.py
++++ b/tryton/trytond/trytond/wsgi.py
+@@ -132,8 +132,7 @@ class TrytondWSGI(object):
+                 "Exception when processing %s", request, exc_info=True)
+             return exceptions.ServiceUnavailable(description=str(e))
+         except Exception as e:
+-            logger.debug(
+-                "Exception when processing %s", request, exc_info=True)
++            logger.exception("Exception when processing %s", request)
+             if self.dev:
+                 tb_s = ''.join(traceback.format_exception(*sys.exc_info()))
+                 for path in sys.path:
