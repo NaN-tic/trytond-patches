@@ -1,0 +1,21 @@
+Index: nantic-8.2/tryton/modules/party_relationship/party.py
+===================================================================
+--- nantic-8.2.orig/tryton/modules/party_relationship/party.py
++++ nantic-8.2/tryton/modules/party_relationship/party.py
+@@ -40,6 +40,8 @@ class RelationType(ModelSQL, ModelView):
+ 
+ class Relation(ModelSQL):
+     __name__ = 'party.relation'
++    # Changes are logged on the user-facing relation.
++    _log = False
+ 
+     from_ = fields.Many2One(
+         'party.party', "From", required=True, ondelete='CASCADE')
+@@ -124,6 +126,7 @@ class Relation(ModelSQL):
+ 
+ class RelationAll(Relation, ModelView):
+     __name__ = 'party.relation.all'
++    _log = True
+ 
+     @classmethod
+     def table_query(cls):
