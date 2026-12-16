@@ -27,3 +27,5 @@ b2ck8497.diff # [trytond] Reuse connections for custom default databases
 account_reconciliation_wizard_access.diff # [core modules] Define model or group access for wizard actions
 
 b2ck8511.diff # [party_relationship] Log changes on party.relation.all
+
+b2ck8492.diff # [core modules] Fix readonly and editable field states

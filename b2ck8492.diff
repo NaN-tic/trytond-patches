@@ -1,0 +1,140 @@
+# b2ck8492: readonly/editable fixes for Tryton 8.2.
+# Upstream issues and commits:
+# https://bugs.tryton.org/15242
+# https://foss.heptapod.net/tryton/tryton/-/commit/6ac882477f657cc1b347ec3ed8d035dbd812dacb
+# https://bugs.tryton.org/15330
+# https://foss.heptapod.net/tryton/tryton/-/commit/2232dcfe1a2291adf060de5ee63f35015ee89713
+# https://bugs.tryton.org/15331
+# https://foss.heptapod.net/tryton/tryton/-/commit/de960d37e9f8ed85a6a12edaacebc769b5b7f773
+# https://bugs.tryton.org/15332
+# https://foss.heptapod.net/tryton/tryton/-/commit/935483854ef631d945ef98599824488deb9dd9af
+# https://bugs.tryton.org/15333
+# https://foss.heptapod.net/tryton/tryton/-/commit/e52d9e1178a5da24c801cb4fddd58e6dfce686b4
+# https://bugs.tryton.org/15335
+# https://foss.heptapod.net/tryton/tryton/-/commit/110120db3d53018c397d343a5823d05cb629ed9c
+# https://bugs.tryton.org/15337
+# https://foss.heptapod.net/tryton/tryton/-/commit/3aa26e4375c3f2222645589d0e0ad069677fce5b
+# https://bugs.tryton.org/15341
+# https://foss.heptapod.net/tryton/tryton/-/commit/ec63046b3f828a67c9a73fee71082e210e28656f
+# Issue 15242 is already included in the local Tryton 8.2 base
+# (Git commit 77ac732edb, corresponding to Mercurial commit 6ac882477f65).
+# Its diff and the equivalent backports are omitted to avoid reapplication.
+# The other seven issues were still open when retrieved on 2026-12-16.
+
+diff --git a/tryton/modules/account_invoice/invoice.py b/tryton/modules/account_invoice/invoice.py
+--- a/tryton/modules/account_invoice/invoice.py
++++ b/tryton/modules/account_invoice/invoice.py
+@@ -142,10 +142,10 @@
+             ], "State", readonly=True, sort=False)
+     invoice_date = fields.Date('Invoice Date',
+         states={
+-            'readonly': Eval('state').in_(
++            'readonly': ~Eval('state').in_(
+                 If(Eval('type') == 'in',
+-                    ['validated', 'posted', 'paid'],
+-                    ['posted', 'paid'])),
++                    ['draft'],
++                    ['draft', 'validated'])),
+             'required': Eval('state').in_(
+                 If(Eval('type') == 'in',
+                     ['validated', 'posted', 'paid'],
+@@ -236,7 +236,12 @@
+             'invisible': ~Eval('cancel_move'),
+             })
+     account = fields.Many2One('account.account', 'Account', required=True,
+-        states=_states,
++        states={
++            'readonly': ~Eval('state').in_(
++                If(Eval('type') == 'in',
++                    ['draft'],
++                    ['draft', 'validated'])),
++            },
+         domain=[
+             ('closed', '!=', True),
+             ('company', '=', Eval('company', -1)),
+diff --git a/tryton/modules/account_payment/payment.py b/tryton/modules/account_payment/payment.py
+--- a/tryton/modules/account_payment/payment.py
++++ b/tryton/modules/account_payment/payment.py
+@@ -281,7 +281,8 @@
+     reference_type = fields.Selection([
+             (None, ""),
+             ('creditor_reference', "Creditor Reference"),
+-            ], "Reference Type")
++            ], "Reference Type",
++        states=_STATES)
+     reference_type_string = reference_type.translated('reference_type')
+     company = fields.Many2One(
+         'company.company', "Company", required=True, states=_STATES)
+diff --git a/tryton/modules/product_measurements/product.py b/tryton/modules/product_measurements/product.py
+--- a/tryton/modules/product_measurements/product.py
++++ b/tryton/modules/product_measurements/product.py
+@@ -59,8 +59,10 @@
+         "Volume", digits='volume_uom',
+         states={
+             'invisible': Eval('type').in_(NON_MEASURABLE),
+-            'readonly': (Bool(Eval('length'))
+-                & Bool(Eval('height')) & Bool(Eval('width'))),
++            'editable': ~(
++                Bool(Eval('length'))
++                & Bool(Eval('height'))
++                & Bool(Eval('width'))),
+             },
+         help="Volume for 1 default unit of measure.")
+     volume_uom = fields.Many2One(
+diff --git a/tryton/modules/sale_gift_card/sale.py b/tryton/modules/sale_gift_card/sale.py
+--- a/tryton/modules/sale_gift_card/sale.py
++++ b/tryton/modules/sale_gift_card/sale.py
+@@ -85,8 +85,8 @@
+     origin = fields.Reference(
+         "Origin", selection='get_origin',
+         states={
+-            'editable': Eval('id', -1) >= 0,
+-        })
++            'readonly': Eval('id', -1) >= 0,
++            })
+     spent_on = fields.Reference(
+         "Spent On", selection='get_spent_on',
+         states={
+diff --git a/tryton/modules/sale_opportunity/opportunity.py b/tryton/modules/sale_opportunity/opportunity.py
+--- a/tryton/modules/sale_opportunity/opportunity.py
++++ b/tryton/modules/sale_opportunity/opportunity.py
+@@ -73,7 +73,7 @@
+                 Get(Eval('context', {}), 'company', 0)),
+             ])
+     currency = fields.Many2One(
+-        'currency.currency', "Currency", required=True, states=_states_start)
++        'currency.currency', "Currency", required=True, states=_states_stop)
+     amount = Monetary(
+         "Amount", currency='currency', digits='currency',
+         states=_states_stop,
+diff --git a/tryton/modules/sale_point/sale.py b/tryton/modules/sale_point/sale.py
+--- a/tryton/modules/sale_point/sale.py
++++ b/tryton/modules/sale_point/sale.py
+@@ -741,10 +741,13 @@
+         'sale.point', "Point", required=True, ondelete='CASCADE')
+     previous_session = fields.Many2One(
+         'sale.point.cash.session', "Previous Session",
+-        readonly=True, ondelete='RESTRICT',
++        ondelete='RESTRICT',
+         domain=[
+             ('point', '=', Eval('point', -1)),
+-            ])
++            ],
++        states={
++            'editable': False,
++            })
+     next_session = fields.One2One(
+         'sale.point.cash.session.relation', 'previous', 'next', "Next Session",
+         readonly=True,
+diff --git a/tryton/modules/stock_package/stock.py b/tryton/modules/stock_package/stock.py
+--- a/tryton/modules/stock_package/stock.py
++++ b/tryton/modules/stock_package/stock.py
+@@ -95,7 +95,7 @@
+     packaging_volume = fields.Float(
+         "Packaging Volume", digits='packaging_volume_uom',
+         states={
+-            'readonly': (
++            'editable': ~(
+                 Bool(Eval('length'))
+                 & Bool(Eval('height'))
+                 & Bool(Eval('width'))),
