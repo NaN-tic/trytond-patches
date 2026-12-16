@@ -1,16 +1,16 @@
 diff --git a/tryton/trytond/trytond/protocols/wrappers.py b/tryton/trytond/trytond/protocols/wrappers.py
 --- a/tryton/trytond/trytond/protocols/wrappers.py
 +++ b/tryton/trytond/trytond/protocols/wrappers.py
-@@ -15,7 +15,7 @@
+@@ -16,7 +16,7 @@
  
  from werkzeug import exceptions
  from werkzeug.datastructures import Authorization
--from werkzeug.exceptions import abort
-+from werkzeug.exceptions import BadRequest, abort
+-from werkzeug.exceptions import RequestEntityTooLarge, abort
++from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, abort
  from werkzeug.utils import redirect, send_file
  from werkzeug.wrappers import Request as BaseRequest
  from werkzeug.wrappers import Response as BaseResponse
-@@ -103,7 +103,11 @@
+@@ -105,7 +105,11 @@
                  args.append(self.remote_addr)
              args.append("'%s'" % url)
              args.append("[%s]" % self.method)
@@ -23,7 +23,7 @@ diff --git a/tryton/trytond/trytond/protocols/wrappers.py b/tryton/trytond/tryto
                  args.append("%s" % (self.rpc_method or ''))
          except Exception:
              args.append("(invalid WSGI environ)")
-@@ -126,11 +130,11 @@
+@@ -130,11 +134,11 @@
  
      @property
      def rpc_method(self):
